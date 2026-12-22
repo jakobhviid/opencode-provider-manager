@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-12-22
+
+### Changed
+- Models show the `name` their endpoint publishes by default, and the id when it publishes none. The previous default showed ids even when the endpoint named its models. "Exact model IDs" is a stored per-provider choice; a provider with no stored style takes the new default.
+
+### Fixed
+- llama-swap selectors take tools, vision and context from the entry they route to (`meta.llamaswap.targets`). They were listed with no tools, no vision and the 128k fallback context, so an agent on one could not call tools.
+
 ## [3.2.0] - 2026-10-14
 
 ### Added

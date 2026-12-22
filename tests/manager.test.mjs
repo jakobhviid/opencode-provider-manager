@@ -44,6 +44,8 @@ test("settings: display style stores only the non-default", () => {
   settings.setDisplayStyle("p3", "name")
   assert.equal(settings.getProviderSettings("p3").displayStyle, "name")
   settings.setDisplayStyle("p3", "slug")
+  assert.equal(settings.getProviderSettings("p3").displayStyle, "slug")
+  settings.setDisplayStyle("p3", "auto")
   assert.deepEqual(settings.getProviderSettings("p3"), {})
 })
 

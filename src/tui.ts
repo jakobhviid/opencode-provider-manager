@@ -91,7 +91,7 @@ const tui: Plugin.Definition["setup"] = (ctx: Context) => {
             `Address: ${provider.baseURL}`,
             `API key: ${provider.keySource}`,
             `Discovery: ${provider.disabled ? "disabled" : "enabled"} — ${provider.models} model(s), checked ${ago(provider.checked)}`,
-            `Names: ${provider.displayStyle === "name" ? "friendly names" : "exact model IDs"}`,
+            `Names: ${{ auto: "the endpoint's names, else exact model IDs", name: "friendly names", slug: "exact model IDs" }[provider.displayStyle]}`,
           ]
           if (provider.error) lines.push(`Last error: ${provider.error}`)
           if (provider.filter?.include?.length) lines.push(`Include: ${provider.filter.include.join(", ")}`)
@@ -161,8 +161,9 @@ const tui: Plugin.Definition["setup"] = (ctx: Context) => {
           const displayStyle = await ctx.ui.dialog.select({
             title: "How should model names appear?",
             options: [
+              { title: "Endpoint names", value: "auto" as const, description: "The names the endpoint publishes, else exact model IDs" },
+              { title: "Friendly names", value: "name" as const, description: "From the endpoint, else models.dev, when known" },
               { title: "Exact model IDs", value: "slug" as const, description: "e.g. qwen3.6-35b-a3b-q4km" },
-              { title: "Friendly names", value: "name" as const, description: "From the endpoint or models.dev, when known" },
             ],
           })
           if (!displayStyle) return

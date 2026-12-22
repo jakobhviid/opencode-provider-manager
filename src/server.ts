@@ -264,7 +264,7 @@ const server: Plugin.Plugin["setup"] = async (ctx) => {
           keySource: keySource(target),
           editable: hasProvider(target.id),
           disabled: Boolean(settings.disabled),
-          displayStyle: settings.displayStyle ?? "slug",
+          displayStyle: settings.displayStyle ?? "auto",
           filter: settings.filter,
           overrides: Object.keys(settings.overrides ?? {}),
           models: inv?.baseURL === target.baseURL ? inv.models.length : 0,

@@ -70,7 +70,15 @@ opencode's own `enabled_providers` allow-list also works. It is a fixed list per
 
 ### Filtering, overrides, and disabling
 
-Per-provider settings that don't belong in the opencode config (opencode strips unknown provider keys) live in `~/.config/opencode-provider-manager/settings.json`: the model filter, context overrides, display style (exact model IDs or friendly names), and whether discovery is disabled. Changes made through the commands apply immediately.
+Per-provider settings that don't belong in the opencode config (opencode strips unknown provider keys) live in `~/.config/opencode-provider-manager/settings.json`: the model filter, context overrides, display style, and whether discovery is disabled. Changes made through the commands apply immediately.
+
+### Model names
+
+By default a model shows the `name` its endpoint publishes in `/v1/models` (llama-swap's `name:` field, OpenRouter's `name`), and its id when the endpoint gives none. Two other display styles are per-provider settings: **friendly names** also fall back to models.dev's name for a model the endpoint leaves unnamed, and **exact model IDs** always show the id.
+
+### llama-swap selectors
+
+A llama-swap selector is an id that one loaded model serves with different request settings (thinking off, a steering vector). llama-swap publishes the selector's own name and metadata but no capabilities or context, and names the serving entry in `meta.llamaswap.targets`. The plugin follows that target, so a selector gets the tools, vision and context of the model behind it.
 
 ## Limitations
 - **models.dev coverage**: models it doesn't know, on endpoints that report nothing, get defaults (128k context, text-only, tools on).

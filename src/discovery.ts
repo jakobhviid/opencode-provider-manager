@@ -152,6 +152,12 @@ export interface EndpointModel {
     llamaswap?: {
       pipeline_tag?: string
       family?: string
+      /** "model" for a loaded entry, "selector" for an id routed to another entry's alias. */
+      type?: string
+      /** A selector's routing targets: aliases (or ids) of the entry that serves it. */
+      targets?: string[]
+      /** Alternative ids an entry answers to, selector targets among them. */
+      aliases?: string[]
     }
   }
 }
@@ -225,7 +231,11 @@ export function isChatModel(item: EndpointModel): boolean {
 
 // ── enrichment: merge endpoint data with models.dev ──
 
-export type DisplayStyle = "name" | "slug"
+/**
+ * How model names appear. "auto" (the default): the endpoint's own `name`, else the id.
+ * "name": the endpoint's name, else models.dev's, else the id. "slug": always the id.
+ */
+export type DisplayStyle = "auto" | "name" | "slug"
 
 /** A discovered model in the shape the server plugin writes into opencode's model catalog. */
 export interface DiscoveredModel {
@@ -292,6 +302,29 @@ function endpointVision(item: EndpointModel): boolean {
   return item.capabilities?.vision === true || Boolean(item.architecture?.input_modalities?.includes("image"))
 }
 
+/**
+ * The entry whose capabilities a model has. A llama-swap selector publishes its own name,
+ * description and metadata but no capabilities or context: those belong to the entry
+ * serving the alias it routes to, named in `meta.llamaswap.targets`. Anything else, or a
+ * selector whose target is not in the list, describes itself.
+ */
+function capabilitySource(item: EndpointModel, byKey: ReadonlyMap<string, EndpointModel>): EndpointModel {
+  const ls = item.meta?.llamaswap
+  if (ls?.type !== "selector") return item
+  for (const target of ls.targets ?? []) {
+    const source = byKey.get(target)
+    if (source && source !== item) return source
+  }
+  return item
+}
+
+/** The display name for an entry under a display style. */
+function displayName(item: EndpointModel, id: string, style: DisplayStyle, meta?: ModelsDevModel): string {
+  if (style === "slug") return id
+  const own = item.name && item.name !== item.id ? item.name : undefined
+  return style === "name" ? (own ?? meta?.name ?? id) : (own ?? id)
+}
+
 const DEFAULT_CONTEXT = 128_000
 const DEFAULT_OUTPUT = 32_000
 
@@ -307,6 +340,11 @@ export async function enrichModels(
   const lookup = await getLookupMap()
   const seen = new Set<string>()
   const result: DiscoveredModel[] = []
+  const byKey = new Map<string, EndpointModel>()
+  for (const item of raw) {
+    byKey.set(item.id, item)
+    for (const alias of item.meta?.llamaswap?.aliases ?? []) if (!byKey.has(alias)) byKey.set(alias, item)
+  }
 
   for (const item of raw) {
     if (!isChatModel(item)) continue
@@ -315,13 +353,11 @@ export async function enrichModels(
     seen.add(id)
     const meta = lookup.get(normalizeModelId(id))
 
-    const name =
-      options.displayStyle === "name"
-        ? ((item.name && item.name !== item.id ? item.name : undefined) ?? meta?.name ?? id)
-        : id
+    const name = displayName(item, id, options.displayStyle ?? "auto", meta)
+    const source = capabilitySource(item, byKey)
 
-    const context = endpointContextWindow(item) ?? meta?.limit.context ?? DEFAULT_CONTEXT
-    const output = endpointMaxOutput(item) ?? meta?.limit.output ?? Math.min(DEFAULT_OUTPUT, Math.floor(context / 2))
+    const context = endpointContextWindow(source) ?? meta?.limit.context ?? DEFAULT_CONTEXT
+    const output = endpointMaxOutput(source) ?? meta?.limit.output ?? Math.min(DEFAULT_OUTPUT, Math.floor(context / 2))
 
     const model: DiscoveredModel = {
       id,
@@ -330,8 +366,8 @@ export async function enrichModels(
       // A self-describing endpoint (llama-swap, OpenRouter) omits tools when the
       // model has none; a bare one (oMLX, plain vLLM) says nothing, so fall back
       // to models.dev and then to opencode's own default of tools on.
-      tools: selfDescribing(item) ? endpointTools(item) : (meta?.tool_call ?? true),
-      vision: endpointVision(item) || Boolean(meta?.attachment && meta.modalities?.input.includes("image")),
+      tools: selfDescribing(source) ? endpointTools(source) : (meta?.tool_call ?? true),
+      vision: endpointVision(source) || Boolean(meta?.attachment && meta.modalities?.input.includes("image")),
       context,
       output,
     }

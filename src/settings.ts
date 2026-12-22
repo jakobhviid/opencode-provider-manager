@@ -78,8 +78,8 @@ export function setDisabled(id: string, disabled: boolean): void {
 }
 
 export function setDisplayStyle(id: string, displayStyle: DisplayStyle | undefined): void {
-  // "slug" is the default, so only "name" is stored.
-  updateProviderSettings(id, { displayStyle: displayStyle === "name" ? "name" : undefined })
+  // "auto" is the default, so only "name" and "slug" are stored.
+  updateProviderSettings(id, { displayStyle: displayStyle === "auto" ? undefined : displayStyle })
 }
 
 export function setFilter(id: string, filter: ModelFilter | undefined): void {
