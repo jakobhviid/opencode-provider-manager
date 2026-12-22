@@ -335,9 +335,34 @@ const DEFAULT_OUTPUT = 32_000
  */
 export async function enrichModels(
   raw: readonly EndpointModel[],
-  options: { displayStyle?: DisplayStyle; filter?: ModelFilter; overrides?: Record<string, ModelOverride> } = {},
+  options: EnrichOptions = {},
 ): Promise<DiscoveredModel[]> {
-  const lookup = await getLookupMap()
+  return enrichWith(await getLookupMap(), raw, options)
+}
+
+export interface EnrichOptions {
+  displayStyle?: DisplayStyle
+  filter?: ModelFilter
+  overrides?: Record<string, ModelOverride>
+}
+
+/**
+ * models.dev's catalog as far as it is known without waiting: the loaded map, else the disk
+ * cache however old, else nothing. For rebuilding a cached inventory at startup, where the
+ * models must be there before the first fetch can return.
+ */
+export function knownLookupMap(): Map<string, ModelsDevModel> {
+  if (lookupMap) return lookupMap
+  const entry = readCacheEntry()
+  return entry ? buildLookupMap(entry.data) : new Map()
+}
+
+/** enrichModels against a given models.dev lookup, synchronously. */
+export function enrichWith(
+  lookup: ReadonlyMap<string, ModelsDevModel>,
+  raw: readonly EndpointModel[],
+  options: EnrichOptions = {},
+): DiscoveredModel[] {
   const seen = new Set<string>()
   const result: DiscoveredModel[] = []
   const byKey = new Map<string, EndpointModel>()

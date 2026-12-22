@@ -6,7 +6,9 @@ import {
   clearModelsDevCache,
   endpointContextWindow,
   enrichModels,
+  enrichWith,
   fetchEndpointModels,
+  knownLookupMap,
   isChatModel,
   modelsDevContextWindow,
   type DiscoveredModel,
@@ -62,10 +64,20 @@ const INVENTORY_FILE = path.join(os.homedir() || "/tmp", ".cache", "opencode-pro
 const inventories = new Map<string, Inventory>(loadInventories())
 const inflight = new Map<string, Promise<void>>()
 
-function loadInventories(): Array<[string, Inventory]> {
+export function loadInventories(): Array<[string, Inventory]> {
   try {
     const parsed = JSON.parse(fs.readFileSync(INVENTORY_FILE, "utf8")) as Record<string, Inventory>
-    return Object.entries(parsed).map(([id, inv]) => [id, { ...inv, checked: 0, error: undefined }])
+    // The cached models are rebuilt from the cached raw entries: they were enriched by
+    // whichever plugin version and settings wrote the file, and a short-lived process
+    // (opencode listing models for another tool) exits before its first fetch replaces them.
+    const lookup = knownLookupMap()
+    return Object.entries(parsed).map(([id, inv]) => {
+      const settings = getProviderSettings(id)
+      const models = Array.isArray(inv.raw)
+        ? enrichWith(lookup, inv.raw, { displayStyle: settings.displayStyle, filter: settings.filter, overrides: settings.overrides })
+        : inv.models
+      return [id, { ...inv, models, checked: 0, error: undefined }]
+    })
   } catch {
     return []
   }
